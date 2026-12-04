@@ -944,7 +944,7 @@
                         this.onSceneSwitch(),
                         await window.brightnessManager?.applyToBackground(t);
                         a.css({
-                            'background-image': `url(${t})`,
+                            'background-image': this.cssUrl(t),
                             'background-size': 'cover',
                             'background-position': 'center center',
                             'background-repeat': 'no-repeat',
@@ -964,7 +964,7 @@
                             n.css('opacity', '1'),
                             await this.sleep(500),
                             a.css({
-                                'background-image': `url(${t})`,
+                                'background-image': this.cssUrl(t),
                                 'background-size': 'cover',
                                 'background-position': 'center center',
                                 'background-repeat': 'no-repeat',
@@ -981,7 +981,7 @@
                         } catch (e) {
                             console.error('❌ 背景切换失败:', e),
                            a.css({
-                               'background-image': `url(${t})`,
+                               'background-image': this.cssUrl(t),
                                'background-size': 'cover',
                                'background-position': 'center center',
                                'background-repeat': 'no-repeat',
@@ -1356,6 +1356,14 @@
                         console.log(`📝 对话历史已清理，保留最新${this.MAX_DIALOGUE_HISTORY}条记录`)
                     }
                 }
+                /* [修复] 拼进 CSS 的 url() 必须带引号。
+                   资料库里的文件名常带括号，例如 (137).jpg ——
+                   未加引号的 url(https://…/(137).jpg) 是非法 CSS 值，
+                   浏览器会把整条 background-image 声明丢掉，于是背景图永远不显示，
+                   但日志里"背景URL / 初始背景已设置"全部正常，看起来像"调用成功却没画面"。 */
+                cssUrl(e) {
+                    return `url("${String(null == e ? '' : e).replace(/["\\]/g, '\\$&').replace(/[\r\n]/g, '')}")`
+                }
                 convertToNetworkUrl(e, t='other') {
                     if (e.startsWith('http'))
                         return e;
@@ -1554,7 +1562,7 @@
                     tracks: ['Hillsong Young & Free - Wake (Live).mp3', 'Avicii - The Nights.mp3', 'Em Beihold - Numb Little Bug.mp3', 'Avicii - Waiting For Love.mp3']
                 }, {
                     name: 'bgm',
-                    tracks: []
+                    tracks: ['口岸区.mp3', '农业工厂区.mp3', '农业工厂内部.mp3', '报社的夜晚.mp3', '机械化农业区.mp3', '追逐打闹，鸡飞狗跳.mp3', '栗树咖啡馆与甜品店.mp3', '伊珀湖.mp3', '风情餐馆+酒吧.mp3', '在电车上.mp3', '机关区+思想部.mp3', '伊珀III街道（商业区）.mp3', '太阳报报社（主城区）.mp3', '疗养区.mp3']
                 }];
                 musicModeOrder = ['sequence', 'loop', 'random'];
                 musicModeLabels = {
