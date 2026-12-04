@@ -1556,7 +1556,7 @@
                 dataManager;
                 uiController;
                 llmrpParser;
-                musicBaseUrl = 'https://pub-0831c0459a95483ea361fa075dc0db7b.r2.dev/touhou/';
+                musicBaseUrl = 'https://pub-0831c0459a95483ea361fa075dc0db7b.r2.dev/beijing/';
                 musicPlaylists = [{
                     name: '测试',
                     tracks: ['Hillsong Young & Free - Wake (Live).mp3', 'Avicii - The Nights.mp3', 'Em Beihold - Numb Little Bug.mp3', 'Avicii - Waiting For Love.mp3']
@@ -3561,7 +3561,7 @@
 
         .character-sprite {
             position: absolute;
-            bottom: -50%;
+            bottom: var(--vn-sprite-bottom, -50%);
             height: 100%;
             width: auto;
             filter: drop-shadow(0 10px 20px rgba(0,0,0,0.3));
@@ -6733,6 +6733,45 @@
                 padding-top: calc(clamp(12px, 2.6cqw, 20px) + 34px)
             }
         }
+
+
+        /* ==========================================================================
+           推进方式 & 立绘显示
+           --------------------------------------------------------------------------
+           ① 推进方式 = tap：隐藏右下角翻页键，改成点画面任意处推进。
+              对话框本身原本就绑了"点击推进"，所以点对话框照旧；
+              另外补一个舞台空白处的点击，手感才是"点哪都能继续"。
+              回退仍然保留：右滑（触摸）或 ← 方向键。
+           ② 立绘显示 = full：把立绘整体上移，让整张图都露在对话框上方。
+
+              原样式是 bottom:-50% + transform: translateY(-30%)：
+                立绘高度 = 角色区高度 H
+                底边 = 角色区底边 +0.5H，再上移 0.3H → 净 +0.2H 露在下方
+                也就是有 20% 藏在对话框后面。
+              full 模式只需把 bottom 归 0，再用独立的 translate 属性补回那 30%，
+              不碰 transform，入场/呼吸/动作的关键帧一个都不用改。
+           ========================================================================== */
+
+        /* ---------- ① 推进方式 ---------- */
+        #app-container[data-vn-advance="tap"] .dialogue-nav-buttons {
+            display: none
+        }
+
+        /* 翻页键没了就不用给它们留位置 */
+        #app-container[data-vn-advance="tap"] .dialogue-bottom-controls {
+            padding-right: 0
+        }
+
+        /* ---------- ② 立绘显示 ---------- */
+        #app-container[data-vn-sprite="full"] .character-sprite {
+            --vn-sprite-bottom: 0;
+            translate: 0 30%
+        }
+
+        /* 完整模式下让立绘贴着角色区底边，不越到对话框里 */
+        #app-container[data-vn-sprite="full"] .character-layer {
+            overflow: visible
+        }
 </style>
 <body data-theme="dark">
     <div id="app-container">
@@ -6973,6 +7012,21 @@
                     <div class="setting-item">
                         <div class="setting-info">
                             <div class="setting-name">
+                                <i class="fas fa-user-large"></i>
+                                立绘显示
+                            </div>
+                            <div class="setting-description">填满：立绘下缘被对话框遮住；完整：整张立绘都露在对话框上方</div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="vn-anim-seg" id="vn-sprite-seg" role="group" aria-label="立绘显示">
+                                <button type="button" class="vn-anim-seg-btn" data-vn-sprite-opt="fill">填满</button>
+                                <button type="button" class="vn-anim-seg-btn" data-vn-sprite-opt="full">完整</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <div class="setting-name">
                                 <i class="fas fa-comment-dots"></i>
                                 对话框样式
                             </div>
@@ -6998,6 +7052,21 @@
                                 <button type="button" class="vn-dlg-chip" data-vn-dlg-opt="ghost" title="极简无框" aria-label="极简无框">
                                     <span class="vn-dlg-sw sw-ghost"></span>
                                 </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <div class="setting-name">
+                                <i class="fas fa-hand-pointer"></i>
+                                推进方式
+                            </div>
+                            <div class="setting-description">点击：隐藏右下角翻页键，点画面任意处继续；回退用右滑或方向键</div>
+                        </div>
+                        <div class="setting-control">
+                            <div class="vn-anim-seg" id="vn-advance-seg" role="group" aria-label="推进方式">
+                                <button type="button" class="vn-anim-seg-btn" data-vn-advance-opt="buttons">按钮</button>
+                                <button type="button" class="vn-anim-seg-btn" data-vn-advance-opt="tap">点击</button>
                             </div>
                         </div>
                     </div>
@@ -7479,7 +7548,8 @@
         if (ANIM_LEVELS.indexOf(level) < 0) { level = 'normal'; }
         var app = q('#app-container');
         if (app) { app.setAttribute('data-vn-anim', level); }
-        qa('.vn-anim-seg-btn').forEach(function (btn) {
+        // 只标记本组按钮：三个分段控件共用 .vn-anim-seg-btn，必须限定范围
+        qa('#vn-anim-seg .vn-anim-seg-btn').forEach(function (btn) {
             btn.setAttribute('aria-pressed', String(btn.getAttribute('data-vn-anim') === level));
         });
         try { localStorage.setItem(ANIM_KEY, level); } catch (e) {}
@@ -7495,6 +7565,119 @@
             ev.preventDefault();
             ev.stopPropagation();
             applyAnimLevel(btn.getAttribute('data-vn-anim'));
+        });
+    }
+
+    /* ---------------------------------------------------------------------
+       6b. 立绘显示：填满 / 完整
+       --------------------------------------------------------------------- */
+    var SPRITE_KEY = 'iswp_sprite_mode';
+    var SPRITE_MODES = ['fill', 'full'];
+
+    function readSpriteMode() {
+        try {
+            var v = localStorage.getItem(SPRITE_KEY);
+            if (SPRITE_MODES.indexOf(v) >= 0) { return v; }
+        } catch (e) {}
+        return 'fill';
+    }
+
+    function applySpriteMode(mode) {
+        if (SPRITE_MODES.indexOf(mode) < 0) { mode = 'fill'; }
+        var app = q('#app-container');
+        if (app) { app.setAttribute('data-vn-sprite', mode); }
+        qa('#vn-sprite-seg .vn-anim-seg-btn').forEach(function (btn) {
+            btn.setAttribute('aria-pressed', String(btn.getAttribute('data-vn-sprite-opt') === mode));
+        });
+        try { localStorage.setItem(SPRITE_KEY, mode); } catch (e) {}
+        // 立绘位置变了，重新量一次角色区底边
+        scheduleSync();
+    }
+
+    function bindSpriteSeg() {
+        var seg = q('#vn-sprite-seg');
+        if (!seg || seg.dataset.vnBound === '1') { return; }
+        seg.dataset.vnBound = '1';
+        seg.addEventListener('click', function (ev) {
+            var btn = ev.target.closest ? ev.target.closest('.vn-anim-seg-btn') : null;
+            if (!btn) { return; }
+            ev.preventDefault();
+            ev.stopPropagation();
+            applySpriteMode(btn.getAttribute('data-vn-sprite-opt'));
+        });
+    }
+
+    /* ---------------------------------------------------------------------
+       6c. 推进方式：按钮 / 点击
+       --------------------------------------------------------------------- */
+    var ADV_KEY = 'iswp_advance_mode';
+    var ADV_MODES = ['buttons', 'tap'];
+
+    function readAdvanceMode() {
+        try {
+            var v = localStorage.getItem(ADV_KEY);
+            if (ADV_MODES.indexOf(v) >= 0) { return v; }
+        } catch (e) {}
+        return 'buttons';
+    }
+
+    function applyAdvanceMode(mode) {
+        if (ADV_MODES.indexOf(mode) < 0) { mode = 'buttons'; }
+        var app = q('#app-container');
+        if (app) { app.setAttribute('data-vn-advance', mode); }
+        qa('#vn-advance-seg .vn-anim-seg-btn').forEach(function (btn) {
+            btn.setAttribute('aria-pressed', String(btn.getAttribute('data-vn-advance-opt') === mode));
+        });
+        try { localStorage.setItem(ADV_KEY, mode); } catch (e) {}
+    }
+
+    function bindAdvanceSeg() {
+        var seg = q('#vn-advance-seg');
+        if (!seg || seg.dataset.vnBound === '1') { return; }
+        seg.dataset.vnBound = '1';
+        seg.addEventListener('click', function (ev) {
+            var btn = ev.target.closest ? ev.target.closest('.vn-anim-seg-btn') : null;
+            if (!btn) { return; }
+            ev.preventDefault();
+            ev.stopPropagation();
+            applyAdvanceMode(btn.getAttribute('data-vn-advance-opt'));
+        });
+    }
+
+    /* 点击推进：舞台空白处也能点。
+       对话框本身已有"点击推进"，所以要点的是对话框之外的画面；
+       排除控件/CG/面板，并过滤掉"拖背景"那种带位移的手势。 */
+    function bindTapAdvance() {
+        var st = q('#view-novel');
+        if (!st || st.dataset.vnTapBound === '1') { return; }
+        st.dataset.vnTapBound = '1';
+
+        var downX = 0, downY = 0, dragged = false;
+
+        st.addEventListener('pointerdown', function (ev) {
+            downX = ev.clientX;
+            downY = ev.clientY;
+            dragged = false;
+        }, { passive: true });
+
+        st.addEventListener('pointermove', function (ev) {
+            if (Math.abs(ev.clientX - downX) > 10 || Math.abs(ev.clientY - downY) > 10) {
+                dragged = true;
+            }
+        }, { passive: true });
+
+        st.addEventListener('click', function (ev) {
+            var app = q('#app-container');
+            if (!app || app.getAttribute('data-vn-advance') !== 'tap') { return; }
+            if (dragged) { return; }
+            if (ev.target.closest && ev.target.closest(
+                '.dialogue-box, .dialogue-nav-buttons, button, input, textarea, select, a, ' +
+                '.cg-layer, .cg-card, #bg-scroll-controls, .replay-btn-container, ' +
+                '.vn-sheet-close, #main-nav, .settings-popover, .music-player-panel, .brightness-popover')) {
+                return;
+            }
+            ev.preventDefault();
+            if (W.jQuery) { W.jQuery('#next-btn').trigger('click'); }
         });
     }
 
@@ -7618,8 +7801,13 @@
         bindTouchGestures();
         bindAnimSeg();
         applyAnimLevel(readAnimLevel());
+        bindSpriteSeg();
+        applySpriteMode(readSpriteMode());
         bindDlgSeg();
         applyDlgStyle(readDlgStyle());
+        bindAdvanceSeg();
+        applyAdvanceMode(readAdvanceMode());
+        bindTapAdvance();
         bindSheetClose();
 
         // 对话框尺寸 / 文字变化
